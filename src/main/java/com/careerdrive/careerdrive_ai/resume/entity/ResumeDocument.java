@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
 
@@ -26,7 +27,7 @@ public class ResumeDocument {
     private String originalFileName;
     private String contentType;
     private long fileSize;
-    @CreationTimestamp
+    @UpdateTimestamp
     private LocalDateTime uploadedAt;
 
 
