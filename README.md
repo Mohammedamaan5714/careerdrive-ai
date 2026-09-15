@@ -96,11 +96,11 @@ careerpilot-ai/
 
 ## 🗺 Roadmap
 
-- [ ] Authentication & Authorization
-- [ ] User Dashboard
-- [ ] Resume Upload
-- [ ] Resume Analysis
-- [ ] Career Roadmap Generator
+- [X] Authentication & Authorization
+- [X] User Dashboard
+- [X] Resume Upload
+- [X] Resume Analysis
+- [X] Career Roadmap Generator
 - [ ] AI Mock Interview
 - [ ] Coding Interview Module
 - [ ] AI Code Review
