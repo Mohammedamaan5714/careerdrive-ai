@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -41,6 +42,15 @@ public class LocalFileStorageService implements FileStorageService {
             Files.deleteIfExists(Path.of(storagePath));
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to delete file: " + storagePath, e);
+        }
+    }
+
+    @Override
+    public InputStream retrieve(String storagePath) {
+        try {
+            return Files.newInputStream(Path.of(storagePath));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to retrieve file: " + storagePath, e);
         }
     }
 }
