@@ -51,6 +51,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 
             SecurityContextHolder.getContext().setAuthentication(authToken);
+
+            System.out.println("========== JWT DEBUG ==========");
+            System.out.println("Email: " + email);
+            System.out.println("User: " + userDetails.getUsername());
+            System.out.println("Authorities: " + userDetails.getAuthorities());
+            System.out.println("Authenticated: " +
+                    SecurityContextHolder.getContext()
+                            .getAuthentication()
+                            .isAuthenticated());
+            System.out.println("===============================");
         }
 
         filterChain.doFilter(request, response);
