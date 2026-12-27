@@ -2,6 +2,8 @@ package com.careerdrive.careerdrive_ai.auth.filter;
 
 import com.careerdrive.careerdrive_ai.auth.service.CustomUserDetailsService;
 import com.careerdrive.careerdrive_ai.auth.service.JwtService;
+import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -21,7 +23,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final CustomUserDetailsService userDetailsService;
 
-    public JwtAuthenticationFilter(JwtService jwtService, CustomUserDetailsService userDetailsService) {
+    public JwtAuthenticationFilter(JwtService jwtService,
+                                   CustomUserDetailsService userDetailsService) {
         this.jwtService = jwtService;
         this.userDetailsService = userDetailsService;
     }
@@ -29,38 +32,52 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
-                                    FilterChain filterChain) throws ServletException, IOException {
+                                    FilterChain filterChain)
+            throws ServletException, IOException {
 
         String authHeader = request.getHeader("Authorization");
 
+        // No token present — continue as unauthenticated
+        // Public endpoints (login, register) will still work
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             filterChain.doFilter(request, response);
             return;
         }
 
         String token = authHeader.substring(7);
-        String email = jwtService.extractEmail(token);
+        String email = null;
 
+        try {
+            email = jwtService.extractEmail(token);
+
+        } catch (ExpiredJwtException e) {
+            // Token is valid JWT but past its expiry time
+            // Do NOT throw — just continue with email = null
+            // Spring Security will see no authentication → return 401 automatically
+            // for protected endpoints. Login/register are permitAll → unaffected.
+            filterChain.doFilter(request, response);
+            return;
+
+        } catch (JwtException e) {
+            // Token is malformed, tampered, or has wrong signature
+            // Same treatment — pass through unauthenticated
+            filterChain.doFilter(request, response);
+            return;
+        }
+
+        // Only runs if token parsed successfully
         if (email != null && jwtService.isTokenValid(token)) {
 
             UserDetails userDetails = userDetailsService.loadUserByUsername(email);
 
             UsernamePasswordAuthenticationToken authToken =
-                    new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
+                    new UsernamePasswordAuthenticationToken(
+                            userDetails, null, userDetails.getAuthorities());
 
-            authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+            authToken.setDetails(
+                    new WebAuthenticationDetailsSource().buildDetails(request));
 
             SecurityContextHolder.getContext().setAuthentication(authToken);
-
-            System.out.println("========== JWT DEBUG ==========");
-            System.out.println("Email: " + email);
-            System.out.println("User: " + userDetails.getUsername());
-            System.out.println("Authorities: " + userDetails.getAuthorities());
-            System.out.println("Authenticated: " +
-                    SecurityContextHolder.getContext()
-                            .getAuthentication()
-                            .isAuthenticated());
-            System.out.println("===============================");
         }
 
         filterChain.doFilter(request, response);

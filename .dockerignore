@@ -1,0 +1,8 @@
+target
+.git
+.idea
+.env
+uploads
+*.md
+careerdrive-frontend
+node_modules

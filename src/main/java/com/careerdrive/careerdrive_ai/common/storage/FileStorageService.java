@@ -6,7 +6,10 @@ import java.io.InputStream;
 import java.nio.file.Files;
 
 public interface FileStorageService {
-    StoredFile store(MultipartFile file, String subdirectory);
-    void delete(String storagePath);
-    InputStream retrieve(String storagePath);
+    StoredFile store(MultipartFile file, String directory);
+
+
+
+    void delete(String storageKey);
+    InputStream retrieve(String storageKey);
 }

@@ -9,6 +9,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Optional;
+
 @RestController
 @RequestMapping("/api/resumes")
 public class ResumeAnalysisController {
@@ -32,5 +34,19 @@ public class ResumeAnalysisController {
 
         ResumeAnalysis analysis = analysisService.analyze(user);
         return ResponseEntity.ok(ResumeAnalysisResponse.fromEntity(analysis));
+    }
+    @GetMapping("/analysis")
+    public ResponseEntity<ResumeAnalysisResponse> getLatestAnalysis(
+            @AuthenticationPrincipal UserDetails userDetails) {
+
+        User user = userRepository.findByEmail(userDetails.getUsername())
+                .orElseThrow();
+
+        // Fetch latest analysis from DB (service method shown below)
+        Optional<ResumeAnalysis> analysisOpt = analysisService.getLatestAnalysisForUser(user);
+
+        return analysisOpt
+                .map(analysis -> ResponseEntity.ok(ResumeAnalysisResponse.fromEntity(analysis)))
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 }

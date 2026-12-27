@@ -1,64 +1,148 @@
-import { createContext, useContext, useState } from 'react'
+import { createContext, useContext, useState, useEffect } from 'react'
 import type { ReactNode } from 'react'
+import api from '../api/axios' // Make sure path matches your setup
 
-// Define the shape of our auth state
-// This tells TypeScript exactly what AuthContext will contain
-interface AuthContextType {
-  token: string | null           // the JWT token, or null if not logged in
-  login: (token: string) => void // function to call after successful login
-  logout: () => void             // function to call when user logs out
-  isAuthenticated: boolean       // convenient boolean — true if token exists
+// Shape of the analysis result — matches backend ResumeAnalysisResponse
+interface AnalysisResult {
+  atsScore: number
+  targetRole: string
+  summary: string
+  coreCapabilities: string[]
+  criticalSkillGaps: string[]
+  acquiredSkills: string[]
+  skillsToDevelop: string[]
+  
+  analyzedAt: string
 }
 
-// Create the context with undefined as default
-// undefined means "no provider found" — we'll catch that below
+// Define the shape of our auth state
+interface AuthContextType {
+  token: string | null
+  login: (token: string) => void
+  logout: () => void
+  isAuthenticated: boolean
+  analysis: AnalysisResult | null
+  userName: string | null  
+  setAnalysis: (result: AnalysisResult) => void
+  isLoading: boolean // Added loading state
+}
+
+
+const isTokenExpired = (token: string): boolean => {
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1]))
+    return payload.exp * 1000 < Date.now()
+  } catch {
+    return true
+  }
+}
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
-// AuthProvider wraps your entire app and makes auth state available everywhere
-// children = whatever components are nested inside it (your whole app)
+// Inside AuthContext.tsx
+
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
+  const rawToken = localStorage.getItem('token')
+  const initialToken = rawToken && !isTokenExpired(rawToken) ? rawToken : null
 
-  // Initialize token from localStorage
-  // This means if the user refreshes the page, they stay logged in
-  const [token, setToken] = useState<string | null>(
-    localStorage.getItem('token')
-  )
-
-  // Called after a successful login API call
-  // Stores token in both state (for React re-renders) and localStorage (persistence)
-  const login = (newToken: string) => {
-    localStorage.setItem('token', newToken)
-    setToken(newToken)
-  }
-
-  // Called when user clicks logout
-  // Removes token from both state and localStorage
-  const logout = () => {
+  if (rawToken && !initialToken) {
     localStorage.removeItem('token')
-    setToken(null)
   }
 
-  // isAuthenticated is true when a token exists
+  const [token, setToken] = useState<string | null>(initialToken)
+  const [analysis, setAnalysis] = useState<AnalysisResult | null>(null)
+  const [isLoading, setIsLoading] = useState<boolean>(true)
+
+  useEffect(() => {
+    const loadUserAnalysis = async () => {
+      // If no token exists, we are done loading
+      if (!token) {
+        setIsLoading(false)
+        return
+      }
+
+      // 1. Lock loading state while API call is in-flight
+      setIsLoading(true)
+
+      try {
+        const response = await api.get<AnalysisResult>('/api/resumes/analysis')
+        setAnalysis(response.data)
+      } catch (err) {
+        // If 404 or error, user has no saved analysis yet
+        setAnalysis(null)
+      } finally {
+        // 2. ONLY unlock loading state after backend request completes
+        setIsLoading(false)
+      }
+    }
+
+    loadUserAnalysis()
+  }, [token])
+
+  
+
+  // Inside AuthProvider, add state:
+const [userName, setUserName] = useState<string | null>(null)
+
+// Add a helper to fetch user name — reused in login() and on startup
+const fetchUserName = async () => {
+  try {
+    const res = await api.get('/api/auth/users/me')
+    setUserName(res.data.name)
+  } catch {
+    // Fail silently — name is cosmetic, not critical
+  }
+}
+
+// useEffect: if app loads with a valid token already in localStorage,
+// fetch the name immediately so it shows on the dashboard
+useEffect(() => {
+  if (initialToken) {
+    fetchUserName()
+  }
+}, [])   // runs once on app mount
+
+// Update login() to also fetch name after successful login:
+const login = (newToken: string) => {
+  localStorage.setItem('token', newToken)
+  setIsLoading(true)  
+  setToken(newToken)
+  fetchUserName()   // ← add this line
+}
+
+// Update logout() to clear name:
+const logout = () => {
+  localStorage.removeItem('token')
+  setToken(null)
+  setAnalysis(null)
+  setUserName(null)   // ← add this line
+}
+
+
+
   const isAuthenticated = token !== null
 
   return (
-    // Provide the auth state and functions to all children
-    <AuthContext.Provider value={{ token, login, logout, isAuthenticated }}>
+    <AuthContext.Provider
+      value={{
+        userName,
+        token,
+        login,
+        logout,
+        isAuthenticated,
+        analysis,
+        setAnalysis,
+        isLoading,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   )
 }
-
-// Custom hook — makes consuming the context cleaner
-// Instead of: const ctx = useContext(AuthContext)
-// You write:   const { login, logout } = useAuth()
 export const useAuth = () => {
   const context = useContext(AuthContext)
-
-  // Safety check — if useAuth is called outside AuthProvider, throw a clear error
   if (!context) {
     throw new Error('useAuth must be used inside AuthProvider')
   }
-
   return context
 }

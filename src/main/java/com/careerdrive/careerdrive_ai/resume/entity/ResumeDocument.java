@@ -23,12 +23,13 @@ public class ResumeDocument {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    private String storagePath;
+    private String storageKey;
     private String originalFileName;
     private String contentType;
     private long fileSize;
     @UpdateTimestamp
     private LocalDateTime uploadedAt;
+
 
 
 }

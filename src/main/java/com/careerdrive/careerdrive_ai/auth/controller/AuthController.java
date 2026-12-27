@@ -17,9 +17,11 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
+import com.careerdrive.careerdrive_ai.auth.dto.UserMeResponse;
 
 
 @RestController
@@ -67,18 +69,19 @@ public class AuthController {
         return ResponseEntity.ok(new LoginResponse(token));
     }
 
-    @GetMapping("/me")
-    public ResponseEntity<UserResponse> getCurrentUser() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        UserDetails userDetails = (UserDetails) authentication.getPrincipal();
-        String email = userDetails.getUsername();
 
-        User user = userRepository.findByEmail(email)
-                .orElseThrow();
 
-        return ResponseEntity.ok(UserResponse.fromUser(user));
+
+// GET /api/users/me — returns the logged-in user's name and email
+    @GetMapping("/users/me")
+    public ResponseEntity<UserMeResponse> getMe(
+            @AuthenticationPrincipal UserDetails userDetails) {
+
+        User user = userRepository.findByEmail(userDetails.getUsername())
+                .orElseThrow(() -> new IllegalStateException("User not found"));
+
+        return ResponseEntity.ok(new UserMeResponse(user.getName(), user.getEmail()));
     }
-
 
 
 }

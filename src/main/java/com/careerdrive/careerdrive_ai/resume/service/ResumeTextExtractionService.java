@@ -3,6 +3,7 @@ package com.careerdrive.careerdrive_ai.resume.service;
 import com.careerdrive.careerdrive_ai.common.storage.FileStorageService;
 import com.careerdrive.careerdrive_ai.resume.entity.ResumeDocument;
 import com.careerdrive.careerdrive_ai.resume.exception.TextExtractionException;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.io.InputStream;
 
+@Slf4j
 @Service
 public class ResumeTextExtractionService {
 
@@ -23,7 +25,7 @@ public class ResumeTextExtractionService {
     }
 
     public String extractText(ResumeDocument resumeDocument) {
-        try (InputStream inputStream = fileStorageService.retrieve(resumeDocument.getStoragePath())) {
+        try (InputStream inputStream = fileStorageService.retrieve(resumeDocument.getStorageKey())) {
 
             String text = switch (resumeDocument.getContentType()) {
                 case "application/pdf" -> extractFromPdf(inputStream);
@@ -38,6 +40,7 @@ public class ResumeTextExtractionService {
             return text;
 
         } catch (IOException e) {
+            log.warn("Failed to read file {}", resumeDocument.getOriginalFileName(), e);
             throw new TextExtractionException("Failed to read file: " + resumeDocument.getOriginalFileName());
         }
     }

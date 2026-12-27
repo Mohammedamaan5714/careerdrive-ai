@@ -11,16 +11,19 @@ const api = axios.create({
 // REQUEST INTERCEPTOR — runs before every outgoing request
 // Same concept as JwtAuthenticationFilter on the backend,
 // but on the frontend side: attach the token to every request automatically
+// In your axios.ts request interceptor — small addition:
 api.interceptors.request.use((config) => {
-  // Read the token from localStorage (where we store it after login)
   const token = localStorage.getItem('token')
 
-  // If a token exists, add it to the Authorization header
-  if (token) {
+  // Auth endpoints don't need a JWT — they issue one
+  const isAuthEndpoint =
+    config.url === '/api/auth/login' ||
+    config.url === '/api/auth/register'
+
+  if (token && !isAuthEndpoint) {
     config.headers.Authorization = `Bearer ${token}`
   }
 
-  // Always return the config — required by axios interceptor contract
   return config
 })
 
@@ -28,17 +31,20 @@ api.interceptors.request.use((config) => {
 // If the backend returns 401 (token expired or invalid),
 // clear the token and redirect to login automatically
 api.interceptors.response.use(
-  // Success case — just return the response unchanged
   (response) => response,
 
-  // Error case — check if it's a 401
   (error) => {
     if (error.response?.status === 401) {
-      // Token is invalid or expired — clean up and redirect
       localStorage.removeItem('token')
-      window.location.href = '/login'
+
+      // Only redirect if we're NOT already on an auth page
+      // Without this check: wrong password on /login → 401 → redirects to /login
+      // → form resets → user is confused
+      const path = window.location.pathname
+      if (path !== '/login' && path !== '/register') {
+        window.location.href = '/login'
+      }
     }
-    // Re-throw the error so individual API calls can still handle it
     return Promise.reject(error)
   }
 )

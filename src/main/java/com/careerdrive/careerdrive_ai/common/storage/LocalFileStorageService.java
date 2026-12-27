@@ -1,6 +1,7 @@
 package com.careerdrive.careerdrive_ai.common.storage;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -12,45 +13,51 @@ import java.nio.file.Path;
 import java.util.UUID;
 
 @Component
+@ConditionalOnProperty(name = "storage.type", havingValue = "local", matchIfMissing = true)
 public class LocalFileStorageService implements FileStorageService {
 
-    @Value("${file.upload-dir}")
-    private String uploadDir;
+    private final Path baseDir;
+
+    public LocalFileStorageService(@Value("${file.upload-dir}") String uploadDir) {
+        this.baseDir = Path.of(uploadDir).toAbsolutePath().normalize();
+    }
 
     @Override
-    public StoredFile store(MultipartFile file, String subdirectory) {
+    public StoredFile store(MultipartFile file, String directory) {
+        String key = StorageKeys.generate(directory, file.getOriginalFilename());
         try {
-            Path directory = Path.of(uploadDir, subdirectory);
-            Files.createDirectories(directory);
-
-            String originalFilename = file.getOriginalFilename();
-            String storedFilename = UUID.randomUUID() + "_" + originalFilename;
-
-            Path targetPath = directory.resolve(storedFilename);
-            file.transferTo(targetPath);
-
-            return new StoredFile(targetPath.toString(), originalFilename);
-
+            Path target = resolve(key);
+            Files.createDirectories(target.getParent());
+            file.transferTo(target);
+            return new StoredFile(key, file.getOriginalFilename());
         } catch (IOException e) {
-            throw new UncheckedIOException("Failed to store file: " + file.getOriginalFilename(), e);
+            throw new UncheckedIOException("Failed to store file", e);
         }
     }
 
     @Override
-    public void delete(String storagePath) {
+    public void delete(String storageKey) {
         try {
-            Files.deleteIfExists(Path.of(storagePath));
+            Files.deleteIfExists(resolve(storageKey));
         } catch (IOException e) {
-            throw new UncheckedIOException("Failed to delete file: " + storagePath, e);
+            throw new UncheckedIOException("Failed to delete file: " + storageKey, e);
         }
     }
 
     @Override
-    public InputStream retrieve(String storagePath) {
+    public InputStream retrieve(String storageKey) {
         try {
-            return Files.newInputStream(Path.of(storagePath));
+            return Files.newInputStream(resolve(storageKey));
         } catch (IOException e) {
-            throw new UncheckedIOException("Failed to retrieve file: " + storagePath, e);
+            throw new UncheckedIOException("Failed to retrieve file: " + storageKey, e);
         }
+    }
+
+    private Path resolve(String key) {
+        Path path = baseDir.resolve(key).normalize();
+        if (!path.startsWith(baseDir)) {
+            throw new IllegalArgumentException("Invalid storage key");
+        }
+        return path;
     }
 }
